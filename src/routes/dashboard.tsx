@@ -9,7 +9,7 @@ export const Route = createFileRoute("/dashboard")({
   beforeLoad: ({ context, location }) => {
     if (!context.isAuthenticated) {
       throw redirect({
-        to: "/",
+        to: "/sign-in",
         search: { redirect: location.href },
       });
     }
@@ -49,7 +49,8 @@ function Dashboard() {
       <div className="rounded-lg border p-6 space-y-2">
         <h2 className="text-2xl font-semibold">Welcome back</h2>
         <p className="text-lg">
-          Signed in as <span className="font-medium">{user?.name ?? user?.email}</span>
+          Signed in as{" "}
+          <span className="font-medium">{user?.name ?? user?.email}</span>
         </p>
         {user?.email ? (
           <p className="text-sm text-neutral-500">{user.email}</p>
