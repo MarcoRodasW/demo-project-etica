@@ -13,4 +13,42 @@ export default defineSchema({
     .index("by_authId", ["authId"])
     .index("by_email", ["email"])
     .index("by_role", ["role"]),
+
+  jobs: defineTable({
+    title: v.string(),
+    description: v.string(),
+    company: v.string(),
+    location: v.string(),
+    status: v.union(v.literal("active"), v.literal("closed")),
+    createdAt: v.number(),
+  }).index("by_status", ["status"]),
+
+  candidates: defineTable({
+    name: v.string(),
+    email: v.string(),
+    phone: v.optional(v.string()),
+    skills: v.array(v.string()),
+    experience: v.optional(v.string()),
+    education: v.optional(v.string()),
+    resumeStorageId: v.optional(v.id("_storage")),
+    createdAt: v.number(),
+  }).index("by_email", ["email"]),
+
+  applications: defineTable({
+    jobId: v.id("jobs"),
+    candidateId: v.id("candidates"),
+    status: v.union(
+      v.literal("sin_analizar"),
+      v.literal("potencial"),
+      v.literal("destacado"),
+      v.literal("descartado"),
+    ),
+    aiScore: v.optional(v.number()),
+    aiNotes: v.optional(v.string()),
+    appliedAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_jobId", ["jobId"])
+    .index("by_jobId_and_status", ["jobId", "status"])
+    .index("by_candidateId", ["candidateId"]),
 });

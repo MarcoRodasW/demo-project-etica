@@ -8,9 +8,14 @@
  * @module
  */
 
+import type * as applications from "../applications.js";
 import type * as auth from "../auth.js";
+import type * as candidates from "../candidates.js";
 import type * as http from "../http.js";
+import type * as jobs from "../jobs.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as seed from "../seed.js";
+import type * as storage from "../storage.js";
 import type * as users from "../users.js";
 
 import type {
@@ -20,9 +25,14 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  applications: typeof applications;
   auth: typeof auth;
+  candidates: typeof candidates;
   http: typeof http;
+  jobs: typeof jobs;
   "lib/auth": typeof lib_auth;
+  seed: typeof seed;
+  storage: typeof storage;
   users: typeof users;
 }>;
 
