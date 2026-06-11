@@ -12,6 +12,7 @@ import type { ConvexQueryClient } from "@convex-dev/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/sonner";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 
 import appCss from "../styles.css?url";
@@ -77,6 +78,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         </head>
         <body>
           <TooltipProvider>{children}</TooltipProvider>
+          <Toaster />
           <TanStackDevtools
             config={{
               position: "bottom-right",

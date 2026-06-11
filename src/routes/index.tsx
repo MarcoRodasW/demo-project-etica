@@ -16,6 +16,11 @@ function Home() {
           Go to dashboard →
         </Link>
       </p>
+      <p>
+        <Link to="/jobs" className="underline">
+          Ver ofertas laborales →
+        </Link>
+      </p>
     </div>
   );
 }

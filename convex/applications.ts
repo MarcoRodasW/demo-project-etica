@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { requireAdmin } from "./lib/auth";
+import { requireAdmin, requireUser } from "./lib/auth";
 
 export const listAll = query({
   args: {},
@@ -111,5 +111,58 @@ export const deleteApplication = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
     await ctx.db.delete(args.applicationId);
+  },
+});
+
+export const applyAsCandidate = mutation({
+  args: {
+    jobId: v.id("jobs"),
+    resumeStorageId: v.id("_storage"),
+  },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+
+    if (!user.email) {
+      throw new Error("Tu cuenta no tiene un email asociado.");
+    }
+
+    let candidate = await ctx.db
+      .query("candidates")
+      .withIndex("by_email", (q) => q.eq("email", user.email!))
+      .unique();
+
+    if (!candidate) {
+      const candidateId = await ctx.db.insert("candidates", {
+        name: user.name ?? user.email,
+        email: user.email,
+        skills: [],
+        resumeStorageId: args.resumeStorageId,
+        createdAt: Date.now(),
+      });
+      candidate = (await ctx.db.get("candidates", candidateId))!;
+    } else {
+      await ctx.db.patch(candidate._id, {
+        resumeStorageId: args.resumeStorageId,
+      });
+    }
+
+    const existingApps = await ctx.db
+      .query("applications")
+      .withIndex("by_candidateId", (q) => q.eq("candidateId", candidate!._id))
+      .collect();
+
+    const alreadyApplied = existingApps.some((a) => a.jobId === args.jobId);
+    if (alreadyApplied) {
+      throw new Error("Ya te has postulado a esta oferta.");
+    }
+
+    const now = Date.now();
+    return await ctx.db.insert("applications", {
+      jobId: args.jobId,
+      candidateId: candidate._id,
+      status: "sin_analizar",
+      appliedAt: now,
+      updatedAt: now,
+    });
   },
 });

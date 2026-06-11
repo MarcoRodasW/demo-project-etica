@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,7 +9,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+
+const signInSearchSchema = z.object({
+  redirect: z.string().optional(),
+});
+
 export const Route = createFileRoute("/sign-in")({
+  validateSearch: signInSearchSchema,
   component: SignIn,
 });
 
@@ -24,10 +31,12 @@ function GoogleIcon({ className }: { className?: string }) {
 }
 
 function SignIn() {
+  const { redirect } = Route.useSearch();
+
   const handleGoogleSignIn = async () => {
     await authClient.signIn.social({
       provider: "google",
-      callbackURL: "/dashboard",
+      callbackURL: redirect ?? "/dashboard",
     });
   };
 
