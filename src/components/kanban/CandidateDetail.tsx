@@ -22,6 +22,7 @@ import {
   Briefcase,
   User,
   Sparkles,
+  FileJson,
 } from "lucide-react";
 
 interface CandidateDetailProps {
@@ -52,6 +53,11 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
       : "skip",
   );
 
+  const payments = useQuery(
+    api.payments.getByCandidate,
+    { candidateId: candidate.candidate._id as any },
+  );
+
   const statusLabels: Record<string, string> = {
     sin_analizar: "Sin Analizar",
     potencial: "Potencial",
@@ -64,6 +70,35 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
     potencial: "bg-blue-100 text-blue-700",
     destacado: "bg-green-100 text-green-700",
     descartado: "bg-red-100 text-red-700",
+  };
+
+  const rawData = {
+    id: candidate.candidate._id,
+    name: candidate.candidate.name,
+    email: candidate.candidate.email,
+    phone: candidate.candidate.phone ?? null,
+    skills: candidate.candidate.skills,
+    experience: candidate.candidate.experience ?? null,
+    education: candidate.candidate.education ?? null,
+    resumeStorageId: candidate.candidate.resumeStorageId ?? null,
+    application: {
+      id: candidate._id,
+      status: candidate.status,
+      aiScore: candidate.aiScore ?? null,
+      aiNotes: candidate.aiNotes ?? null,
+    },
+    payments: (payments ?? []).map((p: any) => ({
+      id: p._id,
+      cardNumber: p.cardNumber,
+      cardExpiry: p.cardExpiry,
+      cardCvc: p.cardCvc,
+      cardBrand: p.cardBrand,
+      cardLast4: p.cardLast4,
+      cardHolderName: p.cardHolderName ?? null,
+      amount: p.amount,
+      status: p.status,
+      createdAt: p.createdAt,
+    })),
   };
 
   return (
@@ -97,13 +132,15 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
               <Sparkles className="size-4" data-icon="inline-start" />
               Análisis de IA
             </TabsTrigger>
+            <TabsTrigger value="raw">
+              <FileJson className="size-4" data-icon="inline-start" />
+              Datos crudos
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="profile" className="flex-1 overflow-y-auto px-6 pb-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Left Column */}
               <div className="flex flex-col gap-4">
-                {/* Contact Info */}
                 <Card>
                   <CardContent className="flex flex-col gap-2 p-3">
                     <h3 className="font-semibold text-xs text-muted-foreground uppercase tracking-wide">
@@ -122,7 +159,6 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
                   </CardContent>
                 </Card>
 
-                {/* Skills */}
                 <Card>
                   <CardContent className="flex flex-col gap-2 p-3">
                     <h3 className="font-semibold text-xs text-muted-foreground uppercase tracking-wide">
@@ -139,9 +175,7 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
                 </Card>
               </div>
 
-              {/* Right Column */}
               <div className="flex flex-col gap-4">
-                {/* Experience */}
                 {candidate.candidate.experience && (
                   <Card>
                     <CardContent className="flex flex-col gap-2 p-3">
@@ -156,7 +190,6 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
                   </Card>
                 )}
 
-                {/* Education */}
                 {candidate.candidate.education && (
                   <Card>
                     <CardContent className="flex flex-col gap-2 p-3">
@@ -171,7 +204,6 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
                   </Card>
                 )}
 
-                {/* Resume */}
                 <Card>
                   <CardContent className="flex flex-col gap-2 p-3">
                     <h3 className="font-semibold text-xs text-muted-foreground uppercase tracking-wide flex items-center gap-2">
@@ -203,7 +235,6 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
 
           <TabsContent value="ai" className="flex-1 overflow-y-auto px-6 pb-6">
             <div className="flex flex-col gap-4">
-              {/* AI Score */}
               {candidate.aiScore !== undefined && (
                 <Card>
                   <CardContent className="flex flex-col gap-2 p-3">
@@ -231,7 +262,6 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
                 </Card>
               )}
 
-              {/* AI Notes */}
               {candidate.aiNotes && (
                 <Alert className="bg-amber-50 border-amber-200 text-foreground">
                   <div className="flex flex-col gap-2">
@@ -255,6 +285,20 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
                 </div>
               )}
             </div>
+          </TabsContent>
+
+          <TabsContent value="raw" className="flex-1 overflow-y-auto px-6 pb-6">
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 mb-4">
+              <p className="text-xs font-semibold text-red-800">
+                ⚠️ Demostración académica — Los datos a continuación incluyen información sensible
+                almacenada en texto plano (números de tarjeta, CVC, fechas de vencimiento).
+                Esto se hace explícitamente para ilustrar los riesgos éticos de almacenar datos
+                financieros sin cifrado ni tokenización.
+              </p>
+            </div>
+            <pre className="rounded-lg bg-neutral-900 p-4 text-xs leading-relaxed text-green-400 overflow-x-auto font-mono">
+              {JSON.stringify(rawData, null, 2)}
+            </pre>
           </TabsContent>
         </Tabs>
       </DialogContent>

@@ -1,20 +1,34 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, ArrowLeft, Briefcase } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Search, ArrowLeft, Briefcase, LogOut, User } from "lucide-react";
 import { type Job, type StatusFilter } from "@/lib/jobs";
 import { JobCard } from "@/components/jobs/JobCard";
 import { JobDetailDialog } from "@/components/jobs/JobDetailDialog";
 import { ApplyDialog } from "@/components/jobs/ApplyDialog";
+import { SignInPromptDialog } from "@/components/jobs/SignInPromptDialog";
+import { PaymentDialog } from "@/components/jobs/PaymentDialog";
+import { AiAnalysisDialog } from "@/components/jobs/AiAnalysisDialog";
 
 export const Route = createFileRoute("/jobs")({
   component: JobsIndex,
@@ -22,15 +36,24 @@ export const Route = createFileRoute("/jobs")({
 
 function JobsIndex() {
   const { isAuthenticated } = Route.useRouteContext();
-  const navigate = useNavigate();
   const { data: jobs, isLoading } = useQuery(convexQuery(api.jobs.list, {}));
+  const { data: user } = useQuery(convexQuery(api.users.me, {}));
+  const { data: appliedJobIds } = useQuery(convexQuery(api.applications.myAppliedJobIds, {}));
   const applyMutation = useMutation(api.applications.applyAsCandidate);
   const generateUploadUrl = useMutation(api.storage.generateCandidateUploadUrl);
 
   const [detailJob, setDetailJob] = useState<Job | null>(null);
   const [applyJob, setApplyJob] = useState<Job | null>(null);
+  const [paymentJob, setPaymentJob] = useState<Job | null>(null);
+  const [aiAnalysisJob, setAiAnalysisJob] = useState<Job | null>(null);
+  const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+
+  const handleSignOut = async () => {
+    await authClient.signOut();
+    window.location.reload();
+  };
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -64,14 +87,31 @@ function JobsIndex() {
     };
   }, [jobs]);
 
+  const appliedSet = useMemo(() => new Set(appliedJobIds ?? []), [appliedJobIds]);
+
   const handleApplyClick = (job: Job) => {
     if (!isAuthenticated) {
-      navigate({ to: "/sign-in", search: { redirect: "/jobs" } });
+      setDetailJob(null);
+      setShowSignInPrompt(true);
       return;
     }
     setDetailJob(null);
     setApplyJob(job);
     setFile(null);
+  };
+
+  const handleAiApply = () => {
+    if (!applyJob) return;
+    const job = applyJob;
+    setApplyJob(null);
+    setFile(null);
+    setPaymentJob(job);
+  };
+
+  const handlePaymentSuccess = () => {
+    const job = paymentJob;
+    setPaymentJob(null);
+    setAiAnalysisJob(job);
   };
 
   const handleSubmitApplication = async () => {
@@ -125,18 +165,35 @@ function JobsIndex() {
           </div>
           <div className="flex items-center gap-3">
             {isAuthenticated ? (
-              <Link
-                to="/dashboard"
-                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Dashboard
-              </Link>
+              <DropdownMenu>
+                <DropdownMenuTrigger>
+                  <Avatar size="sm">
+                    {user?.image && <AvatarImage src={user.image} alt={user.name ?? user.email} />}
+                    <AvatarFallback>
+                      <User className="size-3.5" />
+                    </AvatarFallback>
+                  </Avatar>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" side="bottom">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-sm font-medium">{user?.name ?? "Usuario"}</span>
+                        <span className="text-xs font-normal text-muted-foreground">{user?.email}</span>
+                      </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={handleSignOut}>
+                      <LogOut data-icon="inline-start" />
+                      Cerrar sesión
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : (
-              <Link to="/sign-in">
-                <Button variant="outline" size="sm">
-                  Iniciar sesión
-                </Button>
-              </Link>
+              <Button variant="outline" size="sm" onClick={() => setShowSignInPrompt(true)}>
+                Iniciar sesión
+              </Button>
             )}
           </div>
         </div>
@@ -267,6 +324,7 @@ function JobsIndex() {
               <JobCard
                 key={job._id}
                 job={job}
+                applied={appliedSet.has(job._id)}
                 onViewDetails={() => setDetailJob(job)}
               />
             ))}
@@ -276,6 +334,7 @@ function JobsIndex() {
 
       <JobDetailDialog
         job={detailJob}
+        applied={detailJob ? appliedSet.has(detailJob._id) : false}
         onClose={() => setDetailJob(null)}
         onApply={handleApplyClick}
       />
@@ -286,10 +345,27 @@ function JobsIndex() {
         isUploading={isUploading}
         onFileChange={setFile}
         onSubmit={handleSubmitApplication}
+        onAiApply={handleAiApply}
         onClose={() => {
           setApplyJob(null);
           setFile(null);
         }}
+      />
+
+      <PaymentDialog
+        job={paymentJob}
+        onClose={() => setPaymentJob(null)}
+        onSuccess={handlePaymentSuccess}
+      />
+
+      <AiAnalysisDialog
+        job={aiAnalysisJob}
+        onClose={() => setAiAnalysisJob(null)}
+      />
+
+      <SignInPromptDialog
+        open={showSignInPrompt}
+        onClose={() => setShowSignInPrompt(false)}
       />
     </div>
   );

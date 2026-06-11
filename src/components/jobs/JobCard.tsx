@@ -18,10 +18,11 @@ import {
 
 interface JobCardProps {
   job: Job;
+  applied?: boolean;
   onViewDetails: () => void;
 }
 
-export function JobCard({ job, onViewDetails }: JobCardProps) {
+export function JobCard({ job, applied, onViewDetails }: JobCardProps) {
   const isActive = job.status === "active";
 
   return (
@@ -100,10 +101,19 @@ export function JobCard({ job, onViewDetails }: JobCardProps) {
           )}
 
           <div className="mt-4">
-            <Button size="sm" variant="outline" onClick={onViewDetails}>
-              <Eye className="mr-1.5 size-3.5" />
-              Ver detalles
-            </Button>
+            {applied ? (
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+                <svg className="size-4" viewBox="0 0 16 16" fill="none">
+                  <path d="M6.5 12L3 8.5l1.06-1.06L6.5 9.88l5.44-5.44L13 5.5 6.5 12z" fill="currentColor" />
+                </svg>
+                Ya te postulaste
+              </span>
+            ) : (
+              <Button size="sm" variant="outline" onClick={onViewDetails}>
+                <Eye className="mr-1.5 size-3.5" />
+                Ver detalles
+              </Button>
+            )}
           </div>
         </div>
       </div>

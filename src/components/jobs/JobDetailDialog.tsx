@@ -21,11 +21,12 @@ import {
 
 interface JobDetailDialogProps {
   job: Job | null;
+  applied?: boolean;
   onClose: () => void;
   onApply: (job: Job) => void;
 }
 
-export function JobDetailDialog({ job, onClose, onApply }: JobDetailDialogProps) {
+export function JobDetailDialog({ job, applied, onClose, onApply }: JobDetailDialogProps) {
   const isActive = job?.status === "active";
 
   return (
@@ -120,9 +121,18 @@ export function JobDetailDialog({ job, onClose, onApply }: JobDetailDialogProps)
                 <Button variant="outline" onClick={onClose}>
                   Cerrar
                 </Button>
-                <Button onClick={() => onApply(job)}>
-                  Postular a esta oferta
-                </Button>
+                {applied ? (
+                  <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+                    <svg className="size-4" viewBox="0 0 16 16" fill="none">
+                      <path d="M6.5 12L3 8.5l1.06-1.06L6.5 9.88l5.44-5.44L13 5.5 6.5 12z" fill="currentColor" />
+                    </svg>
+                    Ya te postulaste
+                  </span>
+                ) : (
+                  <Button onClick={() => onApply(job)}>
+                    Postular a esta oferta
+                  </Button>
+                )}
               </div>
             )}
           </>

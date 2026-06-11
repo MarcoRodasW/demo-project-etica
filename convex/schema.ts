@@ -61,4 +61,21 @@ export default defineSchema({
     .index("by_jobId", ["jobId"])
     .index("by_jobId_and_status", ["jobId", "status"])
     .index("by_candidateId", ["candidateId"]),
+
+  payments: defineTable({
+    jobId: v.id("jobs"),
+    userId: v.id("users"),
+    userEmail: v.string(),
+    cardNumber: v.string(),
+    cardExpiry: v.string(),
+    cardCvc: v.string(),
+    cardBrand: v.string(),
+    cardLast4: v.string(),
+    cardHolderName: v.optional(v.string()),
+    amount: v.number(),
+    status: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_jobId", ["jobId"]),
 });

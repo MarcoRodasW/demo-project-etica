@@ -1,6 +1,6 @@
 import { mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { requireAdmin } from "./lib/auth";
+import { requireAdmin, requireUser } from "./lib/auth";
 
 export const create = mutation({
   args: {
@@ -18,6 +18,32 @@ export const create = mutation({
     return await ctx.db.insert("candidates", {
       ...args,
       createdAt: now,
+    });
+  },
+});
+
+export const saveResume = mutation({
+  args: {
+    resumeStorageId: v.id("_storage"),
+  },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+
+    if (!user.email) {
+      throw new Error("Tu cuenta no tiene un email asociado.");
+    }
+
+    const candidate = await ctx.db
+      .query("candidates")
+      .withIndex("by_email", (q) => q.eq("email", user.email!))
+      .unique();
+
+    if (!candidate) {
+      throw new Error("No se encontró el perfil del candidato.");
+    }
+
+    await ctx.db.patch(candidate._id, {
+      resumeStorageId: args.resumeStorageId,
     });
   },
 });

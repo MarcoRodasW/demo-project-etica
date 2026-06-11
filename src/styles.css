@@ -61,6 +61,12 @@ body {
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --color-stripe-action: #635BFF;
+  --color-stripe-action-hover: #7A73FF;
+  --color-stripe-banner: #F6F9FC;
+  --color-stripe-banner-text: #1A1F36;
+  --color-stripe-banner-muted: #69738C;
+  --color-stripe-separator: #E6EBF1;
 }
 
 :root {
@@ -141,5 +147,16 @@ body {
   }
   html {
     @apply font-sans;
+  }
+}
+
+@keyframes pulse-ring {
+  0%, 100% {
+    opacity: 0.4;
+    stroke-dashoffset: var(--circ-base, 260);
+  }
+  50% {
+    opacity: 1;
+    stroke-dashoffset: var(--circ-filling, 65);
   }
 }

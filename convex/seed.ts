@@ -127,7 +127,7 @@ const JOBS = [
 export const seed = internalMutation({
   args: {},
   handler: async (ctx): Promise<{ jobIds: string[]; candidateIds: string[] }> => {
-    await requireAdmin(ctx);
+    //await requireAdmin(ctx);
 
     const jobIds: string[] = [];
     for (const job of JOBS) {
