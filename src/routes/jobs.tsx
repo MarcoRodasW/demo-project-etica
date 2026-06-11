@@ -1,32 +1,20 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
-import type { Doc, Id } from "../../convex/_generated/dataModel";
+import type { Id } from "../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Building2, MapPin, ArrowLeft, Upload, FileText } from "lucide-react";
-
-type Job = Doc<"jobs">;
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Search, ArrowLeft, Briefcase } from "lucide-react";
+import { type Job, type StatusFilter } from "@/lib/jobs";
+import { JobCard } from "@/components/jobs/JobCard";
+import { JobDetailDialog } from "@/components/jobs/JobDetailDialog";
+import { ApplyDialog } from "@/components/jobs/ApplyDialog";
 
 export const Route = createFileRoute("/jobs")({
   component: JobsIndex,
@@ -35,19 +23,53 @@ export const Route = createFileRoute("/jobs")({
 function JobsIndex() {
   const { isAuthenticated } = Route.useRouteContext();
   const navigate = useNavigate();
-  const { data: jobs } = useQuery(convexQuery(api.jobs.list, {}));
+  const { data: jobs, isLoading } = useQuery(convexQuery(api.jobs.list, {}));
   const applyMutation = useMutation(api.applications.applyAsCandidate);
   const generateUploadUrl = useMutation(api.storage.generateCandidateUploadUrl);
 
+  const [detailJob, setDetailJob] = useState<Job | null>(null);
   const [applyJob, setApplyJob] = useState<Job | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [locationFilter, setLocationFilter] = useState("");
+
+  const locations = useMemo(() => {
+    if (!jobs) return [];
+    return [...new Set(jobs.map((j) => j.location))].sort();
+  }, [jobs]);
+
+  const filtered = useMemo(() => {
+    if (!jobs) return [];
+    const q = search.toLowerCase().trim();
+    return jobs.filter((job) => {
+      if (statusFilter !== "all" && job.status !== statusFilter) return false;
+      if (locationFilter && job.location !== locationFilter) return false;
+      if (q) {
+        const haystack = `${job.title} ${job.company} ${job.description}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [jobs, search, statusFilter, locationFilter]);
+
+  const counts = useMemo(() => {
+    if (!jobs) return { all: 0, active: 0, closed: 0 };
+    return {
+      all: jobs.length,
+      active: jobs.filter((j) => j.status === "active").length,
+      closed: jobs.filter((j) => j.status === "closed").length,
+    };
+  }, [jobs]);
 
   const handleApplyClick = (job: Job) => {
     if (!isAuthenticated) {
       navigate({ to: "/sign-in", search: { redirect: "/jobs" } });
       return;
     }
+    setDetailJob(null);
     setApplyJob(job);
     setFile(null);
   };
@@ -63,7 +85,8 @@ function JobsIndex() {
         headers: { "Content-Type": file.type },
         body: file,
       });
-      const raw = result.headers.get("x-convex-storage-id") ?? await result.text();
+      const raw =
+        result.headers.get("x-convex-storage-id") ?? (await result.text());
       const parsed = JSON.parse(raw) as { storageId: string };
       const storageId = parsed.storageId as Id<"_storage">;
 
@@ -85,121 +108,189 @@ function JobsIndex() {
   return (
     <div className="min-h-screen bg-neutral-50">
       <header className="border-b bg-white">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Ofertas Laborales</h1>
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 items-center justify-center rounded-lg bg-foreground">
+              <Briefcase className="size-4.5 text-background" />
+            </div>
+            <div>
+              <h1 className="text-lg font-semibold leading-tight">
+                Ofertas Laborales
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                {counts.all}{" "}
+                {counts.all === 1 ? "oferta disponible" : "ofertas disponibles"}
+              </p>
+            </div>
+          </div>
           <div className="flex items-center gap-3">
             {isAuthenticated ? (
-              <Link to="/dashboard" className="text-sm underline">
+              <Link
+                to="/dashboard"
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
                 Dashboard
               </Link>
             ) : (
-              <Link to="/sign-in" className="text-sm underline">
-                Iniciar sesión
+              <Link to="/sign-in">
+                <Button variant="outline" size="sm">
+                  Iniciar sesión
+                </Button>
               </Link>
             )}
           </div>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-8">
-        <Link to="/" className="inline-flex items-center gap-1 text-sm text-neutral-500 hover:text-neutral-700 mb-6">
-          <ArrowLeft className="w-4 h-4" />
+      <main className="mx-auto max-w-5xl px-4 py-8">
+        <Link
+          to="/"
+          className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" />
           Volver al inicio
         </Link>
 
-        {!jobs || jobs.length === 0 ? (
-          <div className="text-center py-20">
-            <p className="text-neutral-500 text-lg">No hay ofertas laborales disponibles en este momento.</p>
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold tracking-tight">
+            Encuentra tu próxima oportunidad
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Explora las posiciones abiertas y postúlate en minutos.
+          </p>
+        </div>
+
+        <div className="mb-6 space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Buscar por título, empresa..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-9 pl-9"
+              />
+            </div>
+            <NativeSelect
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+            >
+              <NativeSelectOption value="">
+                Todas las ubicaciones
+              </NativeSelectOption>
+              {locations.map((loc) => (
+                <NativeSelectOption key={loc} value={loc}>
+                  {loc}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                ["all", "Todas", counts.all],
+                ["active", "Activas", counts.active],
+                ["closed", "Cerradas", counts.closed],
+              ] as const
+            ).map(([key, label, count]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStatusFilter(key)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                  statusFilter === key
+                    ? "bg-foreground text-background"
+                    : "bg-white text-muted-foreground hover:bg-neutral-100"
+                }`}
+              >
+                {label}
+                <span
+                  className={`inline-flex size-5 items-center justify-center rounded-full text-[10px] font-semibold ${
+                    statusFilter === key
+                      ? "bg-background/20 text-background"
+                      : "bg-neutral-100 text-neutral-500"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="flex gap-4 rounded-xl border bg-white p-5">
+                <Skeleton className="size-11 shrink-0 rounded-lg" />
+                <div className="flex-1 space-y-2.5">
+                  <Skeleton className="h-5 w-2/5" />
+                  <Skeleton className="h-3.5 w-3/5" />
+                  <Skeleton className="h-3.5 w-full" />
+                  <Skeleton className="h-8 w-24" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-white py-20 text-center">
+            <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-neutral-100">
+              <Briefcase className="size-5 text-neutral-400" />
+            </div>
+            <p className="text-sm font-medium text-foreground">
+              No se encontraron ofertas
+            </p>
+            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+              {search || locationFilter || statusFilter !== "all"
+                ? "Prueba ajustando los filtros para ver más resultados."
+                : "No hay ofertas laborales disponibles en este momento."}
+            </p>
+            {(search || locationFilter || statusFilter !== "all") && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-4"
+                onClick={() => {
+                  setSearch("");
+                  setLocationFilter("");
+                  setStatusFilter("all");
+                }}
+              >
+                Limpiar filtros
+              </Button>
+            )}
           </div>
         ) : (
-          <div className="grid gap-4">
-            {jobs.map((job) => (
-              <Card key={job._id} className="hover:shadow-md transition-shadow">
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <CardTitle className="text-xl">{job.title}</CardTitle>
-                      <CardDescription className="flex items-center gap-3 text-sm">
-                        <span className="inline-flex items-center gap-1">
-                          <Building2 className="w-3.5 h-3.5" />
-                          {job.company}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5" />
-                          {job.location}
-                        </span>
-                      </CardDescription>
-                    </div>
-                    <Badge variant="secondary" className="shrink-0">
-                      {job.status === "active" ? "Activa" : "Cerrada"}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <p className="text-sm text-neutral-600 whitespace-pre-wrap">
-                    {job.description}
-                  </p>
-                  <Button onClick={() => handleApplyClick(job)}>
-                    Postular
-                  </Button>
-                </CardContent>
-              </Card>
+          <div className="space-y-3">
+            {filtered.map((job) => (
+              <JobCard
+                key={job._id}
+                job={job}
+                onViewDetails={() => setDetailJob(job)}
+              />
             ))}
           </div>
         )}
       </main>
 
-      <Dialog open={!!applyJob} onOpenChange={() => { setApplyJob(null); setFile(null); }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Postular a la oferta</DialogTitle>
-            <DialogDescription>
-              {applyJob?.title} — {applyJob?.company}
-            </DialogDescription>
-          </DialogHeader>
+      <JobDetailDialog
+        job={detailJob}
+        onClose={() => setDetailJob(null)}
+        onApply={handleApplyClick}
+      />
 
-          <div className="space-y-4 pt-2">
-            <div className="space-y-2">
-              <Label htmlFor="cv-upload">CV (PDF) *</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="cv-upload"
-                  type="file"
-                  accept=".pdf"
-                  onChange={(e) => {
-                    if (e.target.files?.[0]) setFile(e.target.files[0]);
-                  }}
-                />
-              </div>
-              {file && (
-                <p className="text-xs text-neutral-500 flex items-center gap-1">
-                  <FileText className="w-3 h-3" />
-                  {file.name}
-                </p>
-              )}
-            </div>
-
-            <div className="flex gap-2 justify-end pt-2">
-              <Button variant="outline" onClick={() => { setApplyJob(null); setFile(null); }}>
-                Cancelar
-              </Button>
-              <Button
-                onClick={handleSubmitApplication}
-                disabled={!file || isUploading}
-              >
-                {isUploading ? (
-                  "Subiendo CV..."
-                ) : (
-                  <>
-                    <Upload className="w-4 h-4 mr-2" />
-                    Enviar postulación
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ApplyDialog
+        job={applyJob}
+        file={file}
+        isUploading={isUploading}
+        onFileChange={setFile}
+        onSubmit={handleSubmitApplication}
+        onClose={() => {
+          setApplyJob(null);
+          setFile(null);
+        }}
+      />
     </div>
   );
 }

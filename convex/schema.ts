@@ -20,6 +20,16 @@ export default defineSchema({
     company: v.string(),
     location: v.string(),
     status: v.union(v.literal("active"), v.literal("closed")),
+    technologies: v.optional(v.array(v.string())),
+    salary: v.optional(v.string()),
+    type: v.optional(
+      v.union(
+        v.literal("full-time"),
+        v.literal("part-time"),
+        v.literal("contract"),
+        v.literal("freelance"),
+      ),
+    ),
     createdAt: v.number(),
   }).index("by_status", ["status"]),
 
