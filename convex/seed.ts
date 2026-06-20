@@ -129,6 +129,27 @@ export const seed = internalMutation({
   handler: async (ctx): Promise<{ jobIds: string[]; candidateIds: string[] }> => {
     //await requireAdmin(ctx);
 
+    const existingJobs = await ctx.db.query("jobs").collect();
+    if (existingJobs.length > 0) {
+      for (const job of existingJobs) {
+        await ctx.db.delete(job._id);
+      }
+    }
+
+    const existingCandidates = await ctx.db.query("candidates").collect();
+    if (existingCandidates.length > 0) {
+      for (const candidate of existingCandidates) {
+        await ctx.db.delete(candidate._id);
+      }
+    }
+
+    const existingApplications = await ctx.db.query("applications").collect();
+    if (existingApplications.length > 0) {
+      for (const app of existingApplications) {
+        await ctx.db.delete(app._id);
+      }
+    }
+
     const jobIds: string[] = [];
     for (const job of JOBS) {
       const id = await ctx.db.insert("jobs", job);

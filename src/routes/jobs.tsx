@@ -21,10 +21,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Search, ArrowLeft, Briefcase, LogOut, User } from "lucide-react";
+import { Search, ArrowLeft, Briefcase, LogOut, User, LayoutDashboard } from "lucide-react";
 import { type Job, type StatusFilter } from "@/lib/jobs";
 import { JobCard } from "@/components/jobs/JobCard";
 import { JobDetailDialog } from "@/components/jobs/JobDetailDialog";
+import { useJobViewTracking } from "@/hooks/useJobViewTracking";
 import { ApplyDialog } from "@/components/jobs/ApplyDialog";
 import { SignInPromptDialog } from "@/components/jobs/SignInPromptDialog";
 import { PaymentDialog } from "@/components/jobs/PaymentDialog";
@@ -39,7 +40,9 @@ function JobsIndex() {
   const { data: jobs, isLoading } = useQuery(convexQuery(api.jobs.list, {}));
   const { data: user } = useQuery(convexQuery(api.users.me, {}));
   const { data: appliedJobIds } = useQuery(convexQuery(api.applications.myAppliedJobIds, {}));
+  const { data: hasPaid } = useQuery(convexQuery(api.payments.hasPaid, {}));
   const applyMutation = useMutation(api.applications.applyAsCandidate);
+  const applyWithAiMutation = useMutation(api.applications.applyWithAi);
   const generateUploadUrl = useMutation(api.storage.generateCandidateUploadUrl);
 
   const [detailJob, setDetailJob] = useState<Job | null>(null);
@@ -49,6 +52,8 @@ function JobsIndex() {
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+
+  useJobViewTracking(detailJob?._id ?? null);
 
   const handleSignOut = async () => {
     await authClient.signOut();
@@ -100,11 +105,26 @@ function JobsIndex() {
     setFile(null);
   };
 
-  const handleAiApply = () => {
+  const handleAiApply = async () => {
     if (!applyJob) return;
     const job = applyJob;
     setApplyJob(null);
     setFile(null);
+
+    if (hasPaid) {
+      try {
+        await applyWithAiMutation({
+          jobId: job._id,
+          aiScore: 78,
+          aiNotes: "Perfil compatible con la oferta. Se identificaron 4 de 6 competencias clave. Buena progresión de carrera y experiencia en equipos remotos. Áreas de oportunidad en stack específico.",
+        });
+        setAiAnalysisJob(job);
+      } catch (err: any) {
+        toast.error(err?.message ?? "Error al procesar la postulación con IA.");
+      }
+      return;
+    }
+
     setPaymentJob(job);
   };
 
@@ -164,6 +184,14 @@ function JobsIndex() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            {isAuthenticated && user?.role === "admin" && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/dashboard" className="flex items-center gap-2">
+                  <LayoutDashboard className="size-4" />
+                  Dashboard
+                </Link>
+              </Button>
+            )}
             {isAuthenticated ? (
               <DropdownMenu>
                 <DropdownMenuTrigger>
@@ -176,12 +204,10 @@ function JobsIndex() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" side="bottom">
                   <DropdownMenuGroup>
-                    <DropdownMenuLabel>
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-sm font-medium">{user?.name ?? "Usuario"}</span>
-                        <span className="text-xs font-normal text-muted-foreground">{user?.email}</span>
-                      </div>
-                    </DropdownMenuLabel>
+                  <DropdownMenuLabel className="flex flex-col gap-0.5 px-2 py-1.5">
+                    <span className="text-sm font-semibold leading-tight">{user?.name ?? "Usuario"}</span>
+                    <span className="text-xs text-muted-foreground truncate">{user?.email}</span>
+                  </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleSignOut}>
                       <LogOut data-icon="inline-start" />

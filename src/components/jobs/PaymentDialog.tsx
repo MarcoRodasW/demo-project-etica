@@ -142,7 +142,7 @@ export function PaymentDialog({ job, onClose, onSuccess }: PaymentDialogProps) {
                   Información de pago
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground">
-                  Accede a la postulación con IA para esta oferta.
+                  Pago único para acceso ilimitado a postulación con IA.
                 </DialogDescription>
               </DialogHeader>
             </div>

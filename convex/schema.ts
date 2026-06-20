@@ -62,6 +62,16 @@ export default defineSchema({
     .index("by_jobId_and_status", ["jobId", "status"])
     .index("by_candidateId", ["candidateId"]),
 
+  jobViews: defineTable({
+    jobId: v.id("jobs"),
+    viewerId: v.optional(v.id("users")),
+    sessionId: v.string(),
+    durationSeconds: v.number(),
+    viewedAt: v.number(),
+  })
+    .index("by_jobId", ["jobId"])
+    .index("by_jobId_and_viewedAt", ["jobId", "viewedAt"]),
+
   payments: defineTable({
     jobId: v.id("jobs"),
     userId: v.id("users"),

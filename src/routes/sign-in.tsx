@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
+import { storeDeviceInfo, getDeviceInfo } from "@/lib/device";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,6 +35,8 @@ function SignIn() {
   const { redirect } = Route.useSearch();
 
   const handleGoogleSignIn = async () => {
+    const deviceInfo = await getDeviceInfo();
+    storeDeviceInfo(deviceInfo);
     await authClient.signIn.social({
       provider: "google",
       callbackURL: redirect ?? "/dashboard",

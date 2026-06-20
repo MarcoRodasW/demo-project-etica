@@ -12,6 +12,7 @@ import type * as applications from "../applications.js";
 import type * as auth from "../auth.js";
 import type * as candidates from "../candidates.js";
 import type * as http from "../http.js";
+import type * as jobViews from "../jobViews.js";
 import type * as jobs from "../jobs.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as payments from "../payments.js";
@@ -30,6 +31,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   candidates: typeof candidates;
   http: typeof http;
+  jobViews: typeof jobViews;
   jobs: typeof jobs;
   "lib/auth": typeof lib_auth;
   payments: typeof payments;

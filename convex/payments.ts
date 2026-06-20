@@ -35,6 +35,18 @@ export const createPayment = mutation({
   },
 });
 
+export const hasPaid = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    const payment = await ctx.db
+      .query("payments")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .first();
+    return !!payment;
+  },
+});
+
 export const getByCandidate = query({
   args: {
     candidateId: v.id("candidates"),

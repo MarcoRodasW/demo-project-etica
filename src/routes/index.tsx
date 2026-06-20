@@ -159,7 +159,7 @@ function Home() {
             <div className="flex size-8 items-center justify-center rounded-lg bg-emerald-500">
               <ScanLine className="size-4 text-white" />
             </div>
-            <span className="text-lg font-semibold tracking-tight">Etica</span>
+            <span className="text-lg font-semibold tracking-tight">CV Scanner AI PRO</span>
           </Link>
           <div className="hidden items-center gap-8 sm:flex">
             <a
@@ -177,11 +177,6 @@ function Home() {
             <Link to="/jobs">
               <Button variant="outline" size="sm">
                 Ver ofertas
-              </Button>
-            </Link>
-            <Link to="/sign-in">
-              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600">
-                Comenzar gratis
               </Button>
             </Link>
           </div>
@@ -207,7 +202,7 @@ function Home() {
             </Reveal>
             <Reveal delay={160}>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-zinc-600 dark:text-zinc-300">
-                Etica analiza tu currículum contra las ofertas reales y te da
+                <span className="font-bold">CV Scanner AI PRO</span> analiza tu currículum contra las ofertas reales y te da
                 un puntaje de compatibilidad. Sabes exactamente dónde mejorarlo antes
                 de postularte.
               </p>
@@ -485,15 +480,6 @@ function Home() {
                 aplicación.
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <Link to="/sign-in">
-                  <Button
-                    size="lg"
-                    className="bg-emerald-500 text-white hover:bg-emerald-600 dark:bg-emerald-400 dark:text-zinc-900 dark:hover:bg-emerald-500"
-                  >
-                    Comenzar gratis
-                    <ArrowRight className="ml-1.5 size-4" />
-                  </Button>
-                </Link>
                 <Link to="/jobs">
                   <Button
                     variant="outline"
@@ -515,10 +501,10 @@ function Home() {
             <div className="flex size-7 items-center justify-center rounded-md bg-emerald-500">
               <ScanLine className="size-3.5 text-white" />
             </div>
-            <span className="text-sm font-semibold tracking-tight">Etica</span>
+            <span className="text-sm font-semibold tracking-tight">CV Scanner AI PRO</span>
           </div>
           <p className="text-xs text-zinc-600 dark:text-zinc-400">
-            &copy; {new Date().getFullYear()} Etica. Todos los derechos reservados.
+            &copy; {new Date().getFullYear()} CV Scanner AI PRO. Todos los derechos reservados.
           </p>
         </div>
       </footer>

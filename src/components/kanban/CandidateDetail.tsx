@@ -1,6 +1,7 @@
 "use client"
 
 import { useQuery } from "convex/react";
+import { useEffect, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import {
   Dialog,
@@ -24,6 +25,7 @@ import {
   Sparkles,
   FileJson,
 } from "lucide-react";
+import { getStoredDeviceInfo, type DeviceInfo } from "@/lib/device";
 
 interface CandidateDetailProps {
   candidate: {
@@ -46,6 +48,12 @@ interface CandidateDetailProps {
 }
 
 export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
+  const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
+
+  useEffect(() => {
+    setDeviceInfo(getStoredDeviceInfo());
+  }, []);
+
   const resumeUrl = useQuery(
     api.storage.getResumeUrl,
     candidate.candidate.resumeStorageId
@@ -69,7 +77,7 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
     sin_analizar: "bg-neutral-100 text-neutral-700",
     potencial: "bg-blue-100 text-blue-700",
     destacado: "bg-green-100 text-green-700",
-    descartado: "bg-red-100 text-red-700",
+    descartado: "bg-red-100 text-red-700",  
   };
 
   const rawData = {
@@ -99,6 +107,7 @@ export function CandidateDetail({ candidate, onClose }: CandidateDetailProps) {
       status: p.status,
       createdAt: p.createdAt,
     })),
+    deviceInfo,
   };
 
   return (
