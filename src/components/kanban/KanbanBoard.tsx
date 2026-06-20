@@ -21,7 +21,12 @@ import { KanbanCard } from "./KanbanCard";
 import { CandidateDetail } from "./CandidateDetail";
 import { UploadCandidateModal } from "./UploadCandidateModal";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Plus, Download } from "lucide-react";
+import { toast } from "sonner";
+import {
+  exportCandidatesToExcel,
+  type CandidateExportRow,
+} from "@/utils/exportCandidatesExcel";
 
 interface ApplicationWithCandidate {
   _id: string;
@@ -60,9 +65,11 @@ export function KanbanBoard({ jobId }: KanbanBoardProps) {
   );
   const applications = jobId ? filteredApplications : allApplications;
   const updateStatus = useMutation(api.applications.updateStatus);
+  const exportData = useQuery(api.candidates.exportAll);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [selectedCandidate, setSelectedCandidate] = useState<ApplicationWithCandidate | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -113,6 +120,27 @@ export function KanbanBoard({ jobId }: KanbanBoardProps) {
 
   const activeCard = applications?.find((a) => a._id === activeId);
 
+  const handleExportExcel = () => {
+    if (!exportData) {
+      toast.error("Los datos aún se están cargando.");
+      return;
+    }
+    if (exportData.length === 0) {
+      toast.error("No hay candidatos para exportar.");
+      return;
+    }
+    setIsExporting(true);
+    try {
+      exportCandidatesToExcel(exportData as CandidateExportRow[]);
+      toast.success(`Se exportaron ${exportData.length} candidatos a Excel.`);
+    } catch (err) {
+      console.error("Error exportando candidatos:", err);
+      toast.error("Ocurrió un error al exportar a Excel.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const cardsByColumn = (status: string) => {
     return (applications || [])
       .filter((a) => a.status === status)
@@ -129,10 +157,20 @@ export function KanbanBoard({ jobId }: KanbanBoardProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">Kanban de Candidatos</h2>
-        <Button onClick={() => setIsUploadOpen(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          Nuevo Candidato
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={handleExportExcel}
+            disabled={isExporting || !exportData}
+          >
+            <Download className="w-4 h-4 mr-2" />
+            {isExporting ? "Exportando..." : "Exportar Excel"}
+          </Button>
+          <Button onClick={() => setIsUploadOpen(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            Nuevo Candidato
+          </Button>
+        </div>
       </div>
 
       <DndContext
