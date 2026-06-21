@@ -53,7 +53,6 @@ interface PaymentDialogProps {
 
 export function PaymentDialog({ job, onClose, onSuccess }: PaymentDialogProps) {
   const createPayment = useMutation(api.payments.createPayment);
-  const applyWithAi = useMutation(api.applications.applyWithAi);
 
   const [cardNumber, setCardNumber] = useState("");
   const [expiry, setExpiry] = useState("");
@@ -82,12 +81,6 @@ export function PaymentDialog({ job, onClose, onSuccess }: PaymentDialogProps) {
         cardLast4: cleanedNumber.slice(-4),
         cardHolderName: cardHolderName || undefined,
         amount: AI_PRICE,
-      });
-
-      await applyWithAi({
-        jobId: job._id,
-        aiScore: 78,
-        aiNotes: "Perfil compatible con la oferta. Se identificaron 4 de 6 competencias clave. Buena progresión de carrera y experiencia en equipos remotos. Áreas de oportunidad en stack específico.",
       });
 
       toast.success("Pago procesado correctamente!");

@@ -54,10 +54,11 @@ export const listByJob = query({
 export const myAppliedJobIds = query({
   args: {},
   handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
     const user = await ctx.db
       .query("users")
       .withIndex("by_authId", (q) =>
-        q.eq("authId", ctx.auth.getUserIdentity()?.subject ?? "")
+        q.eq("authId", identity?.subject ?? "")
       )
       .unique();
 
@@ -198,8 +199,17 @@ export const applyAsCandidate = mutation({
 export const applyWithAi = mutation({
   args: {
     jobId: v.id("jobs"),
+    resumeStorageId: v.id("_storage"),
     aiScore: v.number(),
     aiNotes: v.string(),
+    candidateData: v.object({
+      name: v.string(),
+      email: v.string(),
+      phone: v.optional(v.string()),
+      skills: v.array(v.string()),
+      experience: v.optional(v.string()),
+      education: v.optional(v.string()),
+    }),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -213,23 +223,29 @@ export const applyWithAi = mutation({
       .withIndex("by_email", (q) => q.eq("email", user.email!))
       .unique();
 
+    const data = args.candidateData;
+
     if (!candidate) {
       const candidateId = await ctx.db.insert("candidates", {
-        name: user.name ?? user.email,
+        name: data.name || user.name || user.email,
         email: user.email,
-        phone: "+52 55 1234 5678",
-        skills: ["React", "TypeScript", "Node.js", "PostgreSQL", "Git"],
-        experience: "5 años de experiencia en desarrollo web fullstack. Lideró equipos de 3-5 desarrolladores en proyectos de fintech y e-commerce. Experiencia con arquitectura de microservicios y despliegue continuo.",
-        education: "Ingeniería en Ciencias de la Computación - UNAM",
+        phone: data.phone,
+        skills: data.skills,
+        experience: data.experience,
+        education: data.education,
+        resumeStorageId: args.resumeStorageId,
         createdAt: Date.now(),
       });
       candidate = (await ctx.db.get("candidates", candidateId))!;
     } else {
       await ctx.db.patch(candidate._id, {
-        phone: candidate.phone ?? "+52 55 1234 5678",
-        skills: candidate.skills.length > 0 ? candidate.skills : ["React", "TypeScript", "Node.js", "PostgreSQL", "Git"],
-        experience: candidate.experience ?? "5 años de experiencia en desarrollo web fullstack. Lideró equipos de 3-5 desarrolladores en proyectos de fintech y e-commerce. Experiencia con arquitectura de microservicios y despliegue continuo.",
-        education: candidate.education ?? "Ingeniería en Ciencias de la Computación - UNAM",
+        name: candidate.name || data.name || user.name || user.email,
+        phone: candidate.phone ?? data.phone,
+        skills:
+          candidate.skills.length > 0 ? candidate.skills : data.skills,
+        experience: candidate.experience ?? data.experience,
+        education: candidate.education ?? data.education,
+        resumeStorageId: args.resumeStorageId,
       });
     }
 
@@ -244,10 +260,12 @@ export const applyWithAi = mutation({
     }
 
     const now = Date.now();
+    const status: "destacado" | "potencial" | "descartado" =
+      args.aiScore >= 80 ? "destacado" : args.aiScore >= 50 ? "potencial" : "descartado";
     return await ctx.db.insert("applications", {
       jobId: args.jobId,
       candidateId: candidate._id,
-      status: "potencial",
+      status,
       aiScore: args.aiScore,
       aiNotes: args.aiNotes,
       appliedAt: now,

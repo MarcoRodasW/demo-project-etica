@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
+import { experimental_useObject } from "@ai-sdk/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { analysisSchema } from "@/lib/analysis-schema";
+import type { AnalysisResult } from "@/lib/analysis-schema";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,36 +19,17 @@ import {
   CheckCircle2,
   Loader2,
   Sparkles,
+  AlertCircle,
 } from "lucide-react";
 import { type Job, getInitials, getCompanyColorClass } from "@/lib/jobs";
 
-type Phase = "upload" | "analyzing" | "results";
+type Phase = "upload" | "analyzing" | "results" | "error";
 
 const ANALYSIS_STEPS = [
-  { label: "Extrayendo texto del CV", duration: 1200 },
-  { label: "Evaluando competencias técnicas", duration: 1500 },
-  { label: "Calculando afinidad con la oferta", duration: 1000 },
+  "Extrayendo texto del CV",
+  "Evaluando competencias técnicas",
+  "Calculando afinidad con la oferta",
 ];
-
-const FAKE_ANALYSIS = [
-  "Se identificaron 4 de 6 competencias clave solicitadas en la oferta. Destaca experiencia sólida en React y TypeScript, con proyectos que demuestran capacidad de arquitectura frontend a escala.",
-  "El perfil muestra buena progresión de carrera con incrementos de responsabilidad consistentes. La experiencia en equipos distribuidos y metodologías ágiles es un factor alineado con los requisitos del puesto.",
-  "Áreas de oportunidad: no se evidencia experiencia directa con el stack específico de la oferta (TanStack Query, Vite). Sin embargo, la trayectoria sugiere capacidad de adaptación rápida a nuevas herramientas.",
-];
-
-const FAKE_STRENGTHS = [
-  "React & TypeScript",
-  "Arquitectura frontend",
-  "Trabajo en equipos remotos",
-  "Progresión de carrera",
-];
-
-const FAKE_IMPROVEMENTS = [
-  "Stack específico (TanStack Query, Vite)",
-  "Testing E2E avanzado",
-];
-
-const FAKE_SCORE = 78;
 
 interface AiAnalysisDialogProps {
   job: Job | null;
@@ -53,19 +37,101 @@ interface AiAnalysisDialogProps {
 }
 
 export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
-  const saveResume = useMutation(api.candidates.saveResume);
-  const generateUploadUrl = useMutation(api.storage.generateCandidateUploadUrl);
+  const applyWithAi = useMutation(api.applications.applyWithAi);
+  const generateUploadUrl = useMutation(
+    api.storage.generateCandidateUploadUrl,
+  );
 
   const [phase, setPhase] = useState<Phase>("upload");
   const [file, setFile] = useState<File | null>(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [score, setScore] = useState(0);
-  const [streamedParagraphs, setStreamedParagraphs] = useState<string[]>([]);
-  const [paragraphIndex, setParagraphIndex] = useState(0);
-  const streamTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const [streamedText, setStreamedText] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const startAnalysis = useCallback(async () => {
-    if (!file) return;
+  const streamTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const fileRef = useRef<File | null>(null);
+  const storageIdRef = useRef<Id<"_storage"> | null>(null);
+  const jobRef = useRef<Job | null>(job);
+  const applyWithAiRef = useRef(applyWithAi);
+  useEffect(() => {
+    jobRef.current = job;
+  }, [job]);
+  useEffect(() => {
+    applyWithAiRef.current = applyWithAi;
+  }, [applyWithAi]);
+
+  const handleFinish = useCallback(
+    async (result: { object: AnalysisResult | undefined; error: Error | undefined }) => {
+      const currentJob = jobRef.current;
+      const storageId = storageIdRef.current;
+
+      if (result.error || !result.object) {
+        toast.error(
+          result.error?.message ??
+            "La IA no pudo extraer los datos del CV. Intenta nuevamente.",
+        );
+        return;
+      }
+
+      if (!currentJob || !storageId) {
+        toast.error("Faltan datos para completar la postulación.");
+        return;
+      }
+
+      setSaving(true);
+      try {
+        await applyWithAiRef.current({
+          jobId: currentJob._id,
+          resumeStorageId: storageId,
+          aiScore: result.object.score,
+          aiNotes: result.object.analysis,
+          candidateData: result.object.candidate,
+        });
+        setSaved(true);
+      } catch (err: any) {
+        toast.error(err?.message ?? "Error al guardar la postulación.");
+      } finally {
+        setSaving(false);
+      }
+    },
+    [],
+  );
+
+  const handleError = useCallback((err: Error) => {
+    toast.error(err.message ?? "Error en el análisis de IA.");
+  }, []);
+
+  const { object, submit, isLoading, error, clear } = experimental_useObject({
+    api: "/api/analyze-resume",
+    schema: analysisSchema,
+    fetch: async (url, options) => {
+      const input = JSON.parse((options?.body ?? "{}") as string) as {
+        jobDescription: string;
+      };
+      if (!fileRef.current) {
+        throw new Error("No file provided");
+      }
+      const formData = new FormData();
+      formData.append("file", fileRef.current);
+      formData.append("jobDescription", input.jobDescription);
+      return fetch(url, {
+        method: "POST",
+        body: formData,
+        signal: options?.signal,
+      });
+    },
+    onFinish: handleFinish,
+    onError: handleError,
+  });
+
+  const startAnalysis = async () => {
+    if (!file || !job) return;
+
+    fileRef.current = file;
 
     try {
       const uploadUrl = await generateUploadUrl();
@@ -77,9 +143,7 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
       const raw =
         result.headers.get("x-convex-storage-id") ?? (await result.text());
       const parsed = JSON.parse(raw) as { storageId: string };
-      const storageId = parsed.storageId as Id<"_storage">;
-
-      await saveResume({ resumeStorageId: storageId });
+      storageIdRef.current = parsed.storageId as Id<"_storage">;
     } catch (err: any) {
       toast.error(err?.message ?? "Error al subir el CV.");
       return;
@@ -88,26 +152,36 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
     setPhase("analyzing");
     setCurrentStep(0);
     setScore(0);
-    setStreamedParagraphs([]);
-    setParagraphIndex(0);
+    setStreamedText("");
+    setSaved(false);
+    setSaving(false);
+    submit({ jobDescription: job.description });
+  };
 
-    let stepIdx = 0;
-    const runStep = () => {
-      if (stepIdx < ANALYSIS_STEPS.length) {
-        setCurrentStep(stepIdx);
-        stepIdx++;
-        setTimeout(runStep, ANALYSIS_STEPS[stepIdx - 1].duration);
-      } else {
-        setPhase("results");
-      }
-    };
-    runStep();
-  }, [file, generateUploadUrl, saveResume]);
+  // Derive phase transitions from the streamed object — no extra state needed.
+  useEffect(() => {
+    if (phase !== "analyzing") return;
+    if (object?.score !== undefined) {
+      setCurrentStep(ANALYSIS_STEPS.length);
+      setPhase("results");
+    } else if (object?.analysis) {
+      setCurrentStep(2);
+    } else if (object !== undefined) {
+      setCurrentStep(1);
+    }
+  }, [phase, object]);
 
   useEffect(() => {
-    if (phase !== "results") return;
+    if (error && phase === "analyzing") {
+      console.log({error})
+      setPhase("error");
+    }
+  }, [error, phase]);
 
-    const targetScore = FAKE_SCORE;
+  useEffect(() => {
+    const targetScore = object?.score;
+    if (targetScore === undefined) return;
+
     const scoreStep = targetScore / 30;
     let current = 0;
     const scoreInterval = setInterval(() => {
@@ -121,27 +195,21 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
     }, 30);
 
     return () => clearInterval(scoreInterval);
-  }, [phase]);
+  }, [object?.score]);
+
+  const analysisText = object?.analysis ?? "";
 
   useEffect(() => {
-    if (phase !== "results") return;
-    if (paragraphIndex >= FAKE_ANALYSIS.length) return;
+    if (phase !== "results" || !analysisText) return;
 
-    const text = FAKE_ANALYSIS[paragraphIndex];
-    let charIdx = 0;
+    let charIdx = streamedText.length;
+    if (charIdx >= analysisText.length) return;
 
     const stream = () => {
-      if (charIdx < text.length) {
+      if (charIdx < analysisText.length) {
         charIdx++;
-        const partial = text.slice(0, charIdx);
-        setStreamedParagraphs((prev) => {
-          const next = [...prev];
-          next[paragraphIndex] = partial;
-          return next;
-        });
+        setStreamedText(analysisText.slice(0, charIdx));
         streamTimeoutRef.current = setTimeout(stream, 10 + Math.random() * 14);
-      } else {
-        setParagraphIndex((prev) => prev + 1);
       }
     };
     stream();
@@ -149,41 +217,55 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
     return () => {
       if (streamTimeoutRef.current) clearTimeout(streamTimeoutRef.current);
     };
-  }, [phase, paragraphIndex]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, analysisText]);
 
   const handleClose = () => {
     if (streamTimeoutRef.current) clearTimeout(streamTimeoutRef.current);
+    clear();
     setPhase("upload");
     setFile(null);
     setCurrentStep(0);
     setScore(0);
-    setStreamedParagraphs([]);
-    setParagraphIndex(0);
-    if (phase === "results") {
+    setStreamedText("");
+    setSaved(false);
+    setSaving(false);
+    fileRef.current = null;
+    storageIdRef.current = null;
+    if (phase === "results" && saved) {
       toast.success("Te has postulado exitosamente a la oferta.");
     }
     onClose();
   };
 
+  const finalScore = object?.score ?? score;
   const scoreColor =
-    FAKE_SCORE >= 80
+    finalScore >= 80
       ? "text-emerald-600"
-      : FAKE_SCORE >= 60
+      : finalScore >= 60
         ? "text-amber-600"
         : "text-red-600";
   const ringColor =
-    FAKE_SCORE >= 80
+    finalScore >= 80
       ? "stroke-emerald-500"
-      : FAKE_SCORE >= 60
+      : finalScore >= 60
         ? "stroke-amber-500"
         : "stroke-red-500";
   const ringBg = "stroke-neutral-200";
   const circumference = 2 * Math.PI * 54;
   const dashOffset = circumference - (circumference * Math.min(score, 100)) / 100;
 
+  const strengths = object?.strengths ?? [];
+  const improvements = object?.improvements ?? [];
+  const isBusy = isLoading || saving;
+  const canApply = saved && !saving;
+
   return (
     <Dialog open={!!job} onOpenChange={handleClose}>
-      <DialogContent className={`${phase === "results" ? "max-w-2xl" : "max-w-md"} p-0 overflow-hidden`} showCloseButton={false}>
+      <DialogContent
+        className={`${phase === "results" ? "max-w-2xl" : "max-w-md"} p-0 overflow-hidden`}
+        showCloseButton={false}
+      >
         {job && (
           <>
             {phase === "upload" && (
@@ -197,7 +279,9 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold">{job.title}</p>
-                      <p className="text-xs text-muted-foreground">{job.company}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {job.company}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -205,10 +289,13 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
                 <div className="px-6 pt-5 pb-2">
                   <div className="flex items-center gap-2">
                     <Sparkles className="size-4 text-emerald-600" />
-                    <h2 className="text-base font-semibold">Análisis con IA</h2>
+                    <h2 className="text-base font-semibold">
+                      Análisis con IA
+                    </h2>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Sube tu CV y generaremos un análisis detallado de tu afinidad con esta oferta.
+                    Sube tu CV y generaremos un análisis detallado de tu afinidad
+                    con esta oferta.
                   </p>
                 </div>
 
@@ -276,8 +363,11 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
                 </div>
 
                 <div className="space-y-3 text-center">
-                  {ANALYSIS_STEPS.map((step, idx) => (
-                    <div key={step.label} className="flex items-center gap-2 text-sm">
+                  {ANALYSIS_STEPS.map((label, idx) => (
+                    <div
+                      key={label}
+                      className="flex items-center gap-2 text-sm"
+                    >
                       {idx < currentStep ? (
                         <CheckCircle2 className="size-4 text-emerald-600" />
                       ) : idx === currentStep ? (
@@ -292,7 +382,7 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
                             : "text-muted-foreground"
                         }
                       >
-                        {step.label}
+                        {label}
                       </span>
                     </div>
                   ))}
@@ -305,28 +395,23 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
                 <div className="border-b px-6 py-4">
                   <div className="flex items-center gap-2">
                     <Sparkles className="size-4 text-emerald-600" />
-                    <h2 className="text-base font-semibold">Resultado del análisis</h2>
+                    <h2 className="text-base font-semibold">
+                      Resultado del análisis
+                    </h2>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {job.title} — {job.company}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-5">
+                <div className="grid grid-cols-1 sm:grid-cols-5 max-h-[60vh] overflow-y-auto">
                   <div className="col-span-1 sm:col-span-3 border-r border-border/60 px-6 py-5">
                     <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
                       Análisis detallado
                     </p>
                     <div className="mt-3 space-y-3 text-sm leading-relaxed text-neutral-700">
-                      {streamedParagraphs.map(
-                        (p, i) =>
-                          p && (
-                            <p key={i} className="whitespace-pre-wrap">
-                              {p}
-                            </p>
-                          ),
-                      )}
-                      {paragraphIndex < FAKE_ANALYSIS.length && (
+                      <p className="whitespace-pre-wrap">{streamedText}</p>
+                      {analysisText.length > streamedText.length && (
                         <span className="inline-block size-1.5 animate-pulse rounded-full bg-foreground" />
                       )}
                     </div>
@@ -335,7 +420,10 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
                   <div className="col-span-1 sm:col-span-2 px-6 py-5 space-y-5">
                     <div className="flex justify-center">
                       <div className="relative">
-                        <svg className="size-32 -rotate-90" viewBox="0 0 120 120">
+                        <svg
+                          className="size-32 -rotate-90"
+                          viewBox="0 0 120 120"
+                        >
                           <circle
                             cx="60"
                             cy="60"
@@ -354,11 +442,15 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
                             className={ringColor}
                             strokeDasharray={circumference}
                             strokeDashoffset={dashOffset}
-                            style={{ transition: "stroke-dashoffset 1s ease-out" }}
+                            style={{
+                              transition: "stroke-dashoffset 1s ease-out",
+                            }}
                           />
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center">
-                          <span className={`text-3xl font-bold tabular-nums ${scoreColor}`}>
+                          <span
+                            className={`text-3xl font-bold tabular-nums ${scoreColor}`}
+                          >
                             {score}
                           </span>
                           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -373,7 +465,7 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
                         Fortalezas
                       </p>
                       <div className="flex flex-wrap gap-1.5">
-                        {FAKE_STRENGTHS.map((s) => (
+                        {strengths.map((s) => (
                           <span
                             key={s}
                             className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700"
@@ -389,7 +481,7 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
                         Áreas de mejora
                       </p>
                       <div className="flex flex-wrap gap-1.5">
-                        {FAKE_IMPROVEMENTS.map((s) => (
+                        {improvements.map((s) => (
                           <span
                             key={s}
                             className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700"
@@ -403,11 +495,44 @@ export function AiAnalysisDialog({ job, onClose }: AiAnalysisDialogProps) {
                 </div>
 
                 <div className="border-t px-6 py-4">
-                  <Button className="w-full bg-emerald-600 text-white hover:bg-emerald-700" onClick={handleClose}>
-                    Aplicar
+                  <Button
+                    className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
+                    disabled={isBusy}
+                    onClick={handleClose}
+                  >
+                    {isBusy ? (
+                      <>
+                        <Loader2 className="mr-2 size-4 animate-spin" />
+                        {saving ? "Guardando..." : "Analizando..."}
+                      </>
+                    ) : canApply ? (
+                      "Aplicar"
+                    ) : (
+                      "Cerrar"
+                    )}
                   </Button>
                 </div>
               </>
+            )}
+
+            {phase === "error" && (
+              <div className="flex flex-col items-center px-6 py-12 text-center">
+                <AlertCircle className="mb-3 size-10 text-red-500" />
+                <p className="text-sm font-semibold text-red-600">
+                  Error en el análisis
+                </p>
+                <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+                  {error?.message ??
+                    "Ocurrió un error al procesar el CV. Intenta nuevamente."}
+                </p>
+                <Button
+                  className="mt-5"
+                  variant="outline"
+                  onClick={handleClose}
+                >
+                  Cerrar
+                </Button>
+              </div>
             )}
           </>
         )}

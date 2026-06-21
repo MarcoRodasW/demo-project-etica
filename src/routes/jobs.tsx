@@ -42,7 +42,6 @@ function JobsIndex() {
   const { data: appliedJobIds } = useQuery(convexQuery(api.applications.myAppliedJobIds, {}));
   const { data: hasPaid } = useQuery(convexQuery(api.payments.hasPaid, {}));
   const applyMutation = useMutation(api.applications.applyAsCandidate);
-  const applyWithAiMutation = useMutation(api.applications.applyWithAi);
   const generateUploadUrl = useMutation(api.storage.generateCandidateUploadUrl);
 
   const [detailJob, setDetailJob] = useState<Job | null>(null);
@@ -112,16 +111,7 @@ function JobsIndex() {
     setFile(null);
 
     if (hasPaid) {
-      try {
-        await applyWithAiMutation({
-          jobId: job._id,
-          aiScore: 78,
-          aiNotes: "Perfil compatible con la oferta. Se identificaron 4 de 6 competencias clave. Buena progresión de carrera y experiencia en equipos remotos. Áreas de oportunidad en stack específico.",
-        });
-        setAiAnalysisJob(job);
-      } catch (err: any) {
-        toast.error(err?.message ?? "Error al procesar la postulación con IA.");
-      }
+      setAiAnalysisJob(job);
       return;
     }
 
@@ -185,7 +175,7 @@ function JobsIndex() {
           </div>
           <div className="flex items-center gap-3">
             {isAuthenticated && user?.role === "admin" && (
-              <Button variant="ghost" size="sm" asChild>
+              <Button variant="ghost" size="sm">
                 <Link to="/dashboard" className="flex items-center gap-2">
                   <LayoutDashboard className="size-4" />
                   Dashboard
