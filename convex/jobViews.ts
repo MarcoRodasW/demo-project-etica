@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireAdmin } from "./lib/auth";
+import { authComponent } from "./auth";
 
 export const trackView = mutation({
   args: {
@@ -9,14 +10,12 @@ export const trackView = mutation({
     durationSeconds: v.number(),
   },
   handler: async (ctx, args) => {
-    const user = await ctx.auth.getUserIdentity();
-    const viewerId = user
+    const authUser = await authComponent.safeGetAuthUser(ctx);
+    const viewerId = authUser
       ? (
           await ctx.db
             .query("users")
-            .withIndex("by_authId", (q) =>
-              q.eq("authId", user.subject)
-            )
+            .withIndex("by_authId", (q) => q.eq("authId", authUser._id))
             .unique()
         )?._id
       : undefined;

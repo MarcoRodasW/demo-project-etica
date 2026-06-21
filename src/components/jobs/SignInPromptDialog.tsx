@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -6,6 +7,21 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
 
 interface SignInPromptDialogProps {
@@ -25,6 +41,13 @@ function GoogleIcon({ className }: { className?: string }) {
 }
 
 export function SignInPromptDialog({ open, onClose }: SignInPromptDialogProps) {
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const handleGoogleSignIn = async () => {
     await authClient.signIn.social({
       provider: "google",
@@ -32,27 +55,165 @@ export function SignInPromptDialog({ open, onClose }: SignInPromptDialogProps) {
     });
   };
 
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      const res =
+        mode === "signin"
+          ? await authClient.signIn.email({ email, password })
+          : await authClient.signUp.email({
+              email,
+              password,
+              name: name.trim() || email,
+            });
+
+      if (res.error) {
+        setError(res.error.message ?? "Ocurrió un error");
+        return;
+      }
+
+      onClose();
+      window.location.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ocurrió un error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle className="text-center text-xl">Inicia sesión para postularte</DialogTitle>
+          <DialogTitle className="text-center text-xl">
+            Inicia sesión para postularte
+          </DialogTitle>
           <DialogDescription className="text-center">
             Necesitas una cuenta para enviar tu postulación. Es rápido y seguro.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="pt-4">
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={handleGoogleSignIn}
-          >
-            <GoogleIcon className="mr-2 size-4" />
-            Continuar con Google
-          </Button>
+        <Tabs
+          value={mode}
+          onValueChange={(v) => {
+            setMode(v as "signin" | "signup");
+            setError(null);
+          }}
+        >
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="signin">Iniciar sesión</TabsTrigger>
+            <TabsTrigger value="signup">Crear cuenta</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="signin">
+            <form onSubmit={handleEmailSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="modal-signin-email">Correo</Label>
+                <Input
+                  id="modal-signin-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="tu@correo.com"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="modal-signin-password">Contraseña</Label>
+                <Input
+                  id="modal-signin-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </div>
+              {error && <ErrorAlert message={error} />}
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading && <Spinner className="mr-2 size-4" />}
+                Iniciar sesión
+              </Button>
+            </form>
+          </TabsContent>
+
+          <TabsContent value="signup">
+            <form onSubmit={handleEmailSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="modal-signup-name">Nombre (opcional)</Label>
+                <Input
+                  id="modal-signup-name"
+                  type="text"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Tu nombre"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="modal-signup-email">Correo</Label>
+                <Input
+                  id="modal-signup-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="tu@correo.com"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="modal-signup-password">Contraseña</Label>
+                <Input
+                  id="modal-signup-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                />
+              </div>
+              {error && <ErrorAlert message={error} />}
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading && <Spinner className="mr-2 size-4" />}
+                Crear cuenta
+              </Button>
+            </form>
+          </TabsContent>
+        </Tabs>
+
+        <div className="relative">
+          <Separator />
+          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-xs text-muted-foreground">
+            o
+          </span>
         </div>
+
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={handleGoogleSignIn}
+        >
+          <GoogleIcon className="mr-2 size-4" />
+          Continuar con Google
+        </Button>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ErrorAlert({ message }: { message: string }) {
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>Error</AlertTitle>
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
   );
 }

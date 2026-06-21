@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { storeDeviceInfo, getDeviceInfo } from "@/lib/device";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,21 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
 
 const signInSearchSchema = z.object({
   redirect: z.string().optional(),
@@ -34,6 +50,44 @@ function GoogleIcon({ className }: { className?: string }) {
 function SignIn() {
   const { redirect } = Route.useSearch();
 
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      const res =
+        mode === "signin"
+          ? await authClient.signIn.email({ email, password })
+          : await authClient.signUp.email({
+              email,
+              password,
+              name: name.trim() || email,
+            });
+
+      if (res.error) {
+        setError(res.error.message ?? "Ocurrió un error");
+        return;
+      }
+
+      const deviceInfo = await getDeviceInfo();
+      storeDeviceInfo(deviceInfo);
+
+      window.location.href = redirect ?? "/dashboard";
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ocurrió un error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     const deviceInfo = await getDeviceInfo();
     storeDeviceInfo(deviceInfo);
@@ -47,22 +101,133 @@ function SignIn() {
     <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Iniciar sesión</CardTitle>
+          <CardTitle className="text-2xl">
+            {mode === "signin" ? "Iniciar sesión" : "Crear cuenta"}
+          </CardTitle>
           <CardDescription>
-            Accede a tu cuenta con Google
+            Accede con tu correo y contraseña o con Google
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <Tabs
+            value={mode}
+            onValueChange={(v) => {
+              setMode(v as "signin" | "signup");
+              setError(null);
+            }}
+          >
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="signin">Iniciar sesión</TabsTrigger>
+              <TabsTrigger value="signup">Crear cuenta</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="signin">
+              <form onSubmit={handleEmailSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="signin-email">Correo</Label>
+                  <Input
+                    id="signin-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="tu@correo.com"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signin-password">Contraseña</Label>
+                  <Input
+                    id="signin-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                  />
+                </div>
+                {error && <ErrorAlert message={error} />}
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading && <Spinner className="mr-2 size-4" />}
+                  Iniciar sesión
+                </Button>
+              </form>
+            </TabsContent>
+
+            <TabsContent value="signup">
+              <form onSubmit={handleEmailSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="signup-name">Nombre (opcional)</Label>
+                  <Input
+                    id="signup-name"
+                    type="text"
+                    autoComplete="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Tu nombre"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-email">Correo</Label>
+                  <Input
+                    id="signup-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="tu@correo.com"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-password">Contraseña</Label>
+                  <Input
+                    id="signup-password"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                  />
+                </div>
+                {error && <ErrorAlert message={error} />}
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading && <Spinner className="mr-2 size-4" />}
+                  Crear cuenta
+                </Button>
+              </form>
+            </TabsContent>
+          </Tabs>
+
+          <div className="relative my-6">
+            <Separator />
+            <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-xs text-muted-foreground">
+              o
+            </span>
+          </div>
+
           <Button
             variant="outline"
             className="w-full"
             onClick={handleGoogleSignIn}
           >
-            <GoogleIcon className="mr-2 h-4 w-4" />
-            Iniciar sesión con Google
+            <GoogleIcon className="mr-2 size-4" />
+            Continuar con Google
           </Button>
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function ErrorAlert({ message }: { message: string }) {
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>Error</AlertTitle>
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
   );
 }

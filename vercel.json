@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "bunVersion": "1.x",
+  "buildCommand": "bun run build:prod",
+  "outputDirectory": "dist",
+  "framework": "vite",
+  "installCommand": "bun install"
+}

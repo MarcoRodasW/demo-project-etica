@@ -7,11 +7,11 @@ export type Role = "admin" | "user";
 export type AppUser = Doc<"users">;
 
 async function getIdentity(ctx: QueryCtx | MutationCtx) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) {
+  const authUser = await authComponent.safeGetAuthUser(ctx);
+  if (!authUser) {
     throw new Error("Not authenticated");
   }
-  return identity;
+  return authUser;
 }
 
 async function getAppUserByAuthId(
@@ -39,8 +39,8 @@ export async function getCurrentUser(
 export async function requireUser(
   ctx: QueryCtx | MutationCtx,
 ): Promise<AppUser> {
-  const identity = await getIdentity(ctx);
-  const user = await getAppUserByAuthId(ctx, identity.subject);
+  const authUser = await getIdentity(ctx);
+  const user = await getAppUserByAuthId(ctx, authUser._id);
   if (!user) {
     throw new Error("User record not found");
   }

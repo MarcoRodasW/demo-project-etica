@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireAdmin, requireUser } from "./lib/auth";
+import { authComponent } from "./auth";
 
 export const listAll = query({
   args: {},
@@ -54,13 +55,13 @@ export const listByJob = query({
 export const myAppliedJobIds = query({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_authId", (q) =>
-        q.eq("authId", identity?.subject ?? "")
-      )
-      .unique();
+    const authUser = await authComponent.safeGetAuthUser(ctx);
+    const user = authUser
+      ? await ctx.db
+          .query("users")
+          .withIndex("by_authId", (q) => q.eq("authId", authUser._id))
+          .unique()
+      : null;
 
     if (!user) return [];
 
