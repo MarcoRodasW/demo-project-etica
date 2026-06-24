@@ -3,6 +3,15 @@ import { v } from "convex/values";
 import { requireAdmin, requireUser } from "./lib/auth";
 import { authComponent } from "./auth";
 
+const candidateDataValidator = v.object({
+  name: v.string(),
+  email: v.string(),
+  phone: v.optional(v.string()),
+  skills: v.array(v.string()),
+  experience: v.optional(v.string()),
+  education: v.optional(v.string()),
+});
+
 export const listAll = query({
   args: {},
   handler: async (ctx) => {
@@ -203,14 +212,7 @@ export const applyWithAi = mutation({
     resumeStorageId: v.id("_storage"),
     aiScore: v.number(),
     aiNotes: v.string(),
-    candidateData: v.object({
-      name: v.string(),
-      email: v.string(),
-      phone: v.optional(v.string()),
-      skills: v.array(v.string()),
-      experience: v.optional(v.string()),
-      education: v.optional(v.string()),
-    }),
+    candidateData: candidateDataValidator,
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);

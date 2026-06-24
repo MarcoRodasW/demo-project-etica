@@ -15,6 +15,7 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
+import { Route as ApiExtractCandidateRouteImport } from './routes/api/extract-candidate'
 import { Route as ApiAnalyzeResumeRouteImport } from './routes/api/analyze-resume'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
@@ -48,6 +49,11 @@ const DashboardAnalyticsRoute = DashboardAnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => DashboardRoute,
 } as any)
+const ApiExtractCandidateRoute = ApiExtractCandidateRouteImport.update({
+  id: '/api/extract-candidate',
+  path: '/api/extract-candidate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAnalyzeResumeRoute = ApiAnalyzeResumeRouteImport.update({
   id: '/api/analyze-resume',
   path: '/api/analyze-resume',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/jobs': typeof JobsRoute
   '/sign-in': typeof SignInRoute
   '/api/analyze-resume': typeof ApiAnalyzeResumeRoute
+  '/api/extract-candidate': typeof ApiExtractCandidateRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -74,6 +81,7 @@ export interface FileRoutesByTo {
   '/jobs': typeof JobsRoute
   '/sign-in': typeof SignInRoute
   '/api/analyze-resume': typeof ApiAnalyzeResumeRoute
+  '/api/extract-candidate': typeof ApiExtractCandidateRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -85,6 +93,7 @@ export interface FileRoutesById {
   '/jobs': typeof JobsRoute
   '/sign-in': typeof SignInRoute
   '/api/analyze-resume': typeof ApiAnalyzeResumeRoute
+  '/api/extract-candidate': typeof ApiExtractCandidateRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -97,6 +106,7 @@ export interface FileRouteTypes {
     | '/jobs'
     | '/sign-in'
     | '/api/analyze-resume'
+    | '/api/extract-candidate'
     | '/dashboard/analytics'
     | '/dashboard/'
     | '/api/auth/$'
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/jobs'
     | '/sign-in'
     | '/api/analyze-resume'
+    | '/api/extract-candidate'
     | '/dashboard/analytics'
     | '/dashboard'
     | '/api/auth/$'
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '/jobs'
     | '/sign-in'
     | '/api/analyze-resume'
+    | '/api/extract-candidate'
     | '/dashboard/analytics'
     | '/dashboard/'
     | '/api/auth/$'
@@ -127,6 +139,7 @@ export interface RootRouteChildren {
   JobsRoute: typeof JobsRoute
   SignInRoute: typeof SignInRoute
   ApiAnalyzeResumeRoute: typeof ApiAnalyzeResumeRoute
+  ApiExtractCandidateRoute: typeof ApiExtractCandidateRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -174,6 +187,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAnalyticsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/api/extract-candidate': {
+      id: '/api/extract-candidate'
+      path: '/api/extract-candidate'
+      fullPath: '/api/extract-candidate'
+      preLoaderRoute: typeof ApiExtractCandidateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/analyze-resume': {
       id: '/api/analyze-resume'
       path: '/api/analyze-resume'
@@ -211,6 +231,7 @@ const rootRouteChildren: RootRouteChildren = {
   JobsRoute: JobsRoute,
   SignInRoute: SignInRoute,
   ApiAnalyzeResumeRoute: ApiAnalyzeResumeRoute,
+  ApiExtractCandidateRoute: ApiExtractCandidateRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

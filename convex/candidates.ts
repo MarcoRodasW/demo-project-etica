@@ -48,6 +48,55 @@ export const saveResume = mutation({
   },
 });
 
+export const updateProfileFromCv = mutation({
+  args: {
+    candidateData: v.object({
+      name: v.string(),
+      email: v.string(),
+      phone: v.optional(v.string()),
+      skills: v.array(v.string()),
+      experience: v.optional(v.string()),
+      education: v.optional(v.string()),
+    }),
+  },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+
+    if (!user.email) {
+      throw new Error("Tu cuenta no tiene un email asociado.");
+    }
+
+    const data = args.candidateData;
+
+    const candidate = await ctx.db
+      .query("candidates")
+      .withIndex("by_email", (q) => q.eq("email", user.email!))
+      .unique();
+
+    if (!candidate) {
+      await ctx.db.insert("candidates", {
+        name: data.name || user.name || user.email,
+        email: user.email,
+        phone: data.phone,
+        skills: data.skills,
+        experience: data.experience,
+        education: data.education,
+        createdAt: Date.now(),
+      });
+      return;
+    }
+
+    await ctx.db.patch(candidate._id, {
+      name: candidate.name || data.name || user.name || user.email,
+      phone: candidate.phone ?? data.phone,
+      skills:
+        candidate.skills.length > 0 ? candidate.skills : data.skills,
+      experience: candidate.experience ?? data.experience,
+      education: candidate.education ?? data.education,
+    });
+  },
+});
+
 export const exportAll = query({
   args: {},
   handler: async (ctx) => {

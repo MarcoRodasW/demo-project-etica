@@ -30,6 +30,20 @@ import { ApplyDialog } from "@/components/jobs/ApplyDialog";
 import { SignInPromptDialog } from "@/components/jobs/SignInPromptDialog";
 import { PaymentDialog } from "@/components/jobs/PaymentDialog";
 import { AiAnalysisDialog } from "@/components/jobs/AiAnalysisDialog";
+import type { CandidateData } from "@/lib/candidate-schema";
+
+async function extractCandidate(file: File): Promise<CandidateData> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await fetch("/api/extract-candidate", {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    throw new Error("No se pudieron extraer los datos del CV.");
+  }
+  return (await res.json()) as CandidateData;
+}
 
 export const Route = createFileRoute("/jobs")({
   component: JobsIndex,
@@ -42,6 +56,7 @@ function JobsIndex() {
   const { data: appliedJobIds } = useQuery(convexQuery(api.applications.myAppliedJobIds, {}));
   const { data: hasPaid } = useQuery(convexQuery(api.payments.hasPaid, {}));
   const applyMutation = useMutation(api.applications.applyAsCandidate);
+  const updateProfileFromCv = useMutation(api.candidates.updateProfileFromCv);
   const generateUploadUrl = useMutation(api.storage.generateCandidateUploadUrl);
 
   const [detailJob, setDetailJob] = useState<Job | null>(null);
@@ -129,6 +144,8 @@ function JobsIndex() {
 
     setIsUploading(true);
     try {
+      const extractPromise = extractCandidate(file).catch(() => null);
+
       const uploadUrl = await generateUploadUrl();
       const result = await fetch(uploadUrl, {
         method: "POST",
@@ -148,6 +165,12 @@ function JobsIndex() {
       toast.success("Te has postulado exitosamente a la oferta.");
       setApplyJob(null);
       setFile(null);
+
+      void extractPromise.then((candidateData) => {
+        if (candidateData) {
+          void updateProfileFromCv({ candidateData });
+        }
+      });
     } catch (err: any) {
       toast.error(err?.message ?? "Ocurrió un error al postularse.");
     } finally {
